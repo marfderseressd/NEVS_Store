@@ -1,14 +1,19 @@
-
 #include <pspkernel.h>
 #include <pspdebug.h>
 #include <pspctrl.h>
+#include <pspdisplay.h>
+#include <pspgu.h>
 #include <stdio.h>
 #include <string.h>
-#include <math.h>
-#include <oslib/oslib.h>
 
 PSP_MODULE_INFO("NEVS_Store", 0, 1, 0);
 PSP_MAIN_THREAD_ATTR(THREAD_ATTR_USER | THREAD_ATTR_VFPU);
+
+#define BUF_WIDTH 512
+#define SCR_WIDTH 480
+#define SCR_HEIGHT 272
+
+static unsigned int __attribute__((aligned(16))) list[262144];
 
 typedef struct {
     char name[64];
@@ -17,22 +22,18 @@ typedef struct {
 
 AppInfo apps[50]; 
 int appCount = 0;
-int scrollOffset = 0;
-
-// Переменные для меню сохранения
-int showSaveMenu = 0; 
-int saveOption = 0; 
+int selected = 0;
+int showSaveMenu = 0;
+int saveOption = 0;
 
 void loadApps() {
     FILE* fp = fopen("ms0:/PSP/GAME/NEVS_Store/apps.txt", "r");
     if (fp == NULL) {
         strcpy(apps[0].name, "GTA San Andreas"); strcpy(apps[0].type, "ISO");
         strcpy(apps[1].name, "Happy Wheels");    strcpy(apps[1].type, "HOMEBREW");
-        strcpy(apps[2].name, "GTA LCS");         strcpy(apps[2].type, "CSO");
-        appCount = 3;
+        appCount = 2;
         return;
     }
-    
     appCount = 0;
     while (fscanf(fp, "%63s %15s", apps[appCount].name, apps[appCount].type) == 2 && appCount < 50) {
         appCount++;
@@ -40,156 +41,133 @@ void loadApps() {
     fclose(fp);
 }
 
+// Функция для отрисовки плашек (прямоугольников)
+void drawRect(int x, int y, int w, int h, unsigned int color) {
+    struct Vertex {
+        unsigned short u, v;
+        unsigned int color;
+        short x, y, z;
+    } *v = (struct Vertex*)sceGuGetMemory(2 * sizeof(struct Vertex));
+    v[0].color = color; v[0].x = x; v[0].y = y; v[0].z = 0;
+    v[1].color = color; v[1].x = x + w; v[1].y = y + h; v[1].z = 0;
+    sceGuDrawArray(GU_SPRITES, GU_COLOR_8888 | GU_VERTEX_16BIT | GU_TRANSFORM_2D, 2, 0, v);
+}
+
 int main() {
     pspDebugScreenInit();
-    oslInit(0);
-    oslInitGfx(OSL_PF_8888, 1);
-    oslInitConsole();
-    
     sceCtrlSetSamplingCycle(0);
     sceCtrlSetSamplingMode(PSP_CTRL_MODE_ANALOG);
 
+    // Инициализация графики libgu
+    sceGuInit();
+    sceGuStart(GU_DIRECT, list);
+    sceGuDrawBuffer(GU_PSM_8888, (void*)0, BUF_WIDTH);
+    sceGuDispBuffer(SCR_WIDTH, SCR_HEIGHT, (void*)0x88000, BUF_WIDTH);
+    sceGuOffset(2048 - (SCR_WIDTH / 2), 2048 - (SCR_HEIGHT / 2));
+    sceGuViewport(2048, 2048, SCR_WIDTH, SCR_HEIGHT);
+    sceGuScissor(0, 0, SCR_WIDTH, SCR_HEIGHT);
+    sceGuEnable(GU_SCISSOR_TEST);
+    sceGuDisable(GU_DEPTH_TEST);
+    sceGuEnable(GU_BLEND);
+    sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
+    sceGuFinish();
+    sceGuSync(0, 0);
+    sceDisplayWaitVblankStart();
+    sceGuDisplay(1);
+
     loadApps();
-
-    int selected = 0;
     SceCtrlData pad;
-    int running = 1;
-    float pulse = 0.0f; 
 
-    while (running) {
+    while (1) {
         sceCtrlReadBufferPositive(&pad, 1);
         
+        // Логика управления
         if (!showSaveMenu) {
             if (pad.Buttons & PSP_CTRL_UP) {
                 selected--;
-                if (selected < 0) {
-                    selected = appCount - 1;
-                    scrollOffset = (appCount > 5) ? appCount - 5 : 0;
-                } else if (selected < scrollOffset) {
-                    scrollOffset--;
-                }
-                sceKernelDelayThread(150000); 
+                if (selected < 0) selected = appCount - 1;
+                sceKernelDelayThread(150000);
             }
             if (pad.Buttons & PSP_CTRL_DOWN) {
                 selected++;
-                if (selected >= appCount) {
-                    selected = 0;
-                    scrollOffset = 0;
-                } else if (selected >= scrollOffset + 5) {
-                    scrollOffset++;
-                }
+                if (selected >= appCount) selected = 0;
                 sceKernelDelayThread(150000);
             }
             if (pad.Buttons & PSP_CTRL_CROSS) {
-                showSaveMenu = 1; 
-                saveOption = 0;   
+                showSaveMenu = 1;
                 sceKernelDelayThread(200000);
             }
-            if (pad.Buttons & PSP_CTRL_HOME) {
-                running = 0; 
-            }
+            if (pad.Buttons & PSP_CTRL_HOME) break;
         } else {
-            if (pad.Buttons & PSP_CTRL_UP) {
-                saveOption--;
-                if (saveOption < 0) saveOption = 1;
-                sceKernelDelayThread(150000);
-            }
-            if (pad.Buttons & PSP_CTRL_DOWN) {
-                saveOption++;
-                if (saveOption > 1) saveOption = 0;
+            if (pad.Buttons & PSP_CTRL_UP || pad.Buttons & PSP_CTRL_DOWN) {
+                saveOption = (saveOption == 0) ? 1 : 0;
                 sceKernelDelayThread(150000);
             }
             if (pad.Buttons & PSP_CTRL_CROSS) {
-                showSaveMenu = 0; 
+                showSaveMenu = 0;
                 sceKernelDelayThread(200000);
             }
             if (pad.Buttons & PSP_CTRL_CIRCLE) {
-                showSaveMenu = 0; 
+                showSaveMenu = 0;
                 sceKernelDelayThread(200000);
             }
         }
 
-        oslStartDrawing();
-        
-        for (int i = 0; i < 272; i++) {
-            oslDrawLine(0, i, 480, i, RGBA(10, 20, 40 - (i / 15), 255));
-        }
-        
-        oslDrawFillRect(0, 0, 480, 50, RGBA(25, 40, 70, 255));
-        oslDrawLine(0, 50, 480, 50, RGBA(80, 150, 255, 255)); 
-        
-        pulse += 0.05f;
-        oslDrawString(180, 15, "NEVS Store"); 
-        
-        int visibleItems = 5; 
-        for (int i = 0; i < visibleItems; i++) {
-            int index = i + scrollOffset; 
-            if (index >= appCount) break; 
-            int y = 65 + (i * 35); 
-            
-            if (index == selected && !showSaveMenu) {
-                oslDrawFillRect(15, y - 5, 450, 30, RGBA(40, 80, 150, 255)); 
-                oslDrawRect(15, y - 5, 450, 30, RGBA(150, 200, 255, 255)); 
-            } else {
-                oslDrawFillRect(15,y - 5, 450, 30, RGBA(20, 30, 50, 255)); 
-            }
-            
-            char numStr[8];
-            sprintf(numStr, "%d.", index + 1);
-            oslDrawString(20, y, numStr); 
-            oslDrawString(40, y, apps[index].name);
-            
-            if (strcmp(apps[index].type, "ISO") == 0) {
-                oslDrawString(420, y, "(ISO)");
-            } else if (strcmp(apps[index].type, "CSO") == 0) {
-                oslDrawString(420, y, "(CSO)");
-            } else {
-                oslDrawString(380, y, "(HOMEBREW)");
-            }
-            oslDrawLine(15, y + 30, 465, y + 30, RGBA(60, 80, 120, 100)); 
-        }
-        
-        if (appCount > visibleItems && !showSaveMenu) {
-            int barHeight = 200;
-            int barY = 65;
-            int thumbHeight = barHeight / appCount;
-            int thumbY = barY + (barHeight * scrollOffset) / appCount;
-            oslDrawFillRect(465, barY, 5, barHeight, RGBA(50, 50, 50, 255));
-            oslDrawFillRect(465, thumbY, 5, thumbHeight, RGBA(100, 150, 255, 255));
-        }
-        
-        oslDrawFillRect(0, 250, 480, 22, RGBA(15, 15, 15, 255));
-        oslDrawString(40, 253, "UP/DOWN: Vybor | X: Skachat | HOME: Vyhod");
+        // Отрисовка
+        sceGuStart(GU_DIRECT, list);
+        sceGuClearColor(0xff101828); 
+        sceGuClear(GU_COLOR_BUFFER_BIT);
 
+        // Шапка
+        drawRect(0, 0, 480, 50, 0xff1e325a);
+        
+        // Плашки под пункты меню
+        for (int i = 0; i < appCount; i++) {
+            int y = 65 + (i * 35);
+            if (i == selected && !showSaveMenu) {
+                drawRect(15, y - 5, 450, 30, 0xff285096); // Синяя плашка
+            } else {
+                drawRect(15, y - 5, 450, 30, 0xff141e32); // Темная плашка
+            }
+        }
+
+        // Всплывающее окно
         if (showSaveMenu) {
-            oslDrawFillRect(0, 0, 480, 272, RGBA(0, 0, 0, 180)); 
-            oslDrawFillRect(100, 80, 280, 100, RGBA(30, 40, 60, 255));
-            oslDrawRect(100, 80, 280, 100, RGBA(100, 150, 255, 255));
-            oslDrawString(140, 90, "Kuda sohranit'?"); 
-            
-            if (saveOption == 0) {
-                oslDrawFillRect(120, 115, 240, 25, RGBA(50, 100, 200, 255));
-            } else {
-                oslDrawFillRect(120, 115, 240, 25, RGBA(20, 30, 50, 255));
-            }
-            oslDrawString(130, 120, "Papka ISO");
-            
-            if (saveOption == 1) {
-                oslDrawFillRect(120, 145, 240, 25, RGBA(50, 100, 200, 255));
-            } else {
-                oslDrawFillRect(120, 145, 240, 25, RGBA(20, 30, 50, 255));
-            }
-            oslDrawString(130, 150, "Papka PSP/GAME");
-            
-            oslDrawString(120, 175, "X: OK  O: Otmena");
+            drawRect(100, 80, 280, 100, 0xff1e283c);
+        }
+
+        sceGuFinish();
+        sceGuSync(0, 0);
+        
+        // Вывод текста (накладывается поверх графики)
+        pspDebugScreenSetXY(0, 2);
+        pspDebugScreenPrintf("    === NEVS Store ===\n\n");
+        for (int i = 0; i < appCount; i++) {
+            if (i == selected && !showSaveMenu) pspDebugScreenPrintf("  > %d. %s (%s)\n", i+1, apps[i].name, apps[i].type);
+            else pspDebugScreenPrintf("    %d. %s (%s)\n", i+1, apps[i].name, apps[i].type);
         }
         
-        oslEndDrawing();
-        oslSyncFrame(); 
+        if (showSaveMenu) {
+            pspDebugScreenSetXY(15, 6);
+            pspDebugScreenPrintf("Kuda sohranit'?");
+            pspDebugScreenSetXY(15, 8);
+            if (saveOption == 0) pspDebugScreenPrintf("> Papka ISO");
+            else pspDebugScreenPrintf("  Papka ISO");
+            pspDebugScreenSetXY(15, 10);
+            if (saveOption == 1) pspDebugScreenPrintf("> Papka PSP/GAME");
+            else pspDebugScreenPrintf("  Papka PSP/GAME");
+            pspDebugScreenSetXY(15, 13);
+            pspDebugScreenPrintf("X: OK  O: Otmena");
+        } else {
+            pspDebugScreenSetXY(0, 30);
+            pspDebugScreenPrintf("UP/DOWN: Vybor | X: Skachat | HOME: Vyhod");
+        }
+
+        sceDisplayWaitVblankStart();
+        sceGuSwapBuffers();
     }
 
-    oslEndGfx();
-    oslQuit();
+    sceGuTerm();
     sceKernelExitGame();
     return 0;
 }
