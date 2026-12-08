@@ -16,10 +16,3 @@ PSPDEV = $(shell psp-config --pspdev-path)
 PSPSDK = $(shell psp-config --pspsdk-path)
 
 include $(PSPSDK)/lib/build.mak
-
-all: $(TARGET).elf
- psp-strip $(TARGET).elf -o $(TARGET).strip.elf
- psp-fixup-imports $(TARGET).strip.elf
- psp-prxgen $(TARGET).strip.elf $(TARGET).prx
- mksfoex -d MEMSIZE=1 "NEVS Store" PARAM.SFO
- pack-pbp EBOOT.PBP PARAM.SFO NULL NULL NULL NULL NULL $(TARGET).prx NULL
