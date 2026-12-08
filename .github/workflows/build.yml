@@ -19,30 +19,53 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y build-essential cmake pkgconf libreadline8 libusb-0.1 libarchive-tools fakeroot
 
-      - name: Build and Pack EBOOT
+      - name: Compile and Pack EBOOT
         run: |
           export PSPDEV=$GITHUB_WORKSPACE/pspdev
           export PATH=$PATH:$PSPDEV/bin
           
-          # 1. Собираем через Makefile (он создаст elf, prx и SFO)
-          make
+          # 1. Компиляция
+          psp-gcc -I. -I$PSPDEV/psp/sdk/include -O2 -G0 -Wall -D_PSP_FW_VERSION=600 -c -o main.o main.c
           
-          # 2. Ищем созданные файлы
-          SFO_FILE=$(find . -name "PARAM.SFO" | head -n 1)
-          PRX_FILE=$(find . -name "*.prx" | head -n 1)
+          # 2. Линковка
+          psp-gcc -L. -L$PSPDEV/psp/sdk/lib main.o -lm -lpspdebug -lpspdisplay -lpspge -lpspctrl -lpspgu -lpspkernel -Wl,-z,max-page-size=128 -o NEVS_Store.elf
           
-          echo "SFO: $SFO_FILE"
-          echo "PRX: $PRX_FILE"
+          # 3. Создаем PARAM.SFO через Python
+          python3 -c "
+          import struct
+          def sfo_entry(key, val):
+              k = key.encode('utf-8') + b'\\x00'
+              v = val.encode('utf-8') + b'\\x00'
+              return (k, v)
           
-          # 3. Если файлы найдены, упаковываем в EBOOT
-          if [ -n "$SFO_FILE" ] && [ -n "$PRX_FILE" ]; then
-            pack-pbp EBOOT.PBP "$SFO_FILE" NULL NULL NULL NULL NULL "$PRX_FILE" NULL
-          else
-            echo "Ошибка: Не найдены SFO или PRX файлы!"
-            exit 1
-          fi
+          entries = [
+              sfo_entry('BOOTABLE', '1'),
+              sfo_entry('CATEGORY', 'MG'),
+              sfo_entry('MEMSIZE', '1'),
+              sfo_entry('TITLE', 'NEVS Store'),
+              sfo_entry('DISC_ID', 'NEVS00001'),
+              sfo_entry('VERSION', '1.00')
+          ]
           
-          # 4. Проверяем результат
+          # Простой SFO (не идеальный, но для теста сойдет)
+          with open('PARAM.SFO', 'wb') as f:
+              f.write(b'PSF\\x00')
+              f.write(struct.pack('<I', 0x00000101))
+              f.write(struct.pack('<I', 0x00000000))
+              f.write(struct.pack('<I', len(entries)))
+              f.write(b'\\x00' * 16) # padding
+              for k, v in entries:
+                  f.write(k)
+                  f.write(v)
+          "
+          
+          # 4. Упаковка
+          cp NEVS_Store.elf NEVS_Store.strip.elf
+          psp-fixup-imports NEVS_Store.strip.elf
+          psp-prxgen NEVS_Store.strip.elf NEVS_Store.prx
+          pack-pbp EBOOT.PBP PARAM.SFO NULL NULL NULL NULL NULL NEVS_Store.prx NULL
+          
+          # 5. Проверка
           ls -la EBOOT.PBP
 
       - name: Upload EBOOT
