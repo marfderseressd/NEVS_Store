@@ -17,11 +17,22 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y build-essential cmake pkgconf libreadline8 libusb-0.1 libarchive-tools fakeroot
+          sudo apt-get install -y build-essential cmake pkgconf libreadline8 libusb-0.1 libarchive-tools fakeroot libpng-dev zlib1g-dev
+
+      - name: Build OSLib
+        run: |
+          # Качаем исходники OSLib и собираем их прямо здесь
+          wget -q https://github.com/dogo/oslibmodv2/archive/refs/heads/master.zip
+          unzip -q master.zip
+          cd oslibmodv2-master
+          export PSPDEV=$GITHUB_WORKSPACE/pspdev
+          export PATH=$PATH:$PSPDEV/bin
+          make
+          make install
 
       - name: Build
         run: |
-          export PSPDEV=$PWD/pspdev
+          export PSPDEV=$GITHUB_WORKSPACE/pspdev
           export PATH=$PATH:$PSPDEV/bin
           make
 
