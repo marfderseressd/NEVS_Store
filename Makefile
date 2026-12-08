@@ -1,9 +1,7 @@
-
-TARGET = NEVS_Store
+\TARGET = NEVS_Store
 OBJS = main.o
 
-# Добавили -L$(PSPDEV)/psp/lib, чтобы компилятор нашел библиотеку
-LIBS = -L$(PSPDEV)/psp/lib -losl -lpng -lz -lm -lpspdebug -lpspdisplay -lpspge -lpspctrl -lpspnet -lpspnet_inet -lpspnet_apctl -lpspnet_resolver -lpsputility -lpspkernel
+LIBS = -lm -lpspdebug -lpspdisplay -lpspge -lpspctrl -lpspgu -lpspkernel
 
 CFLAGS = -O2 -G0 -Wall
 CXXFLAGS = $(CFLAGS) -fno-exceptions -fno-rtti
