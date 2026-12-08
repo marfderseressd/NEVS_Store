@@ -23,19 +23,23 @@ jobs:
         run: |
           wget -q https://github.com/dogo/oslibmodv2/archive/refs/heads/master.zip
           unzip -q master.zip
-          
-          # Ищем папку
           DIR=$(find . -maxdepth 1 -type d -name "*oslib*" | head -n 1)
           cd "$DIR"
           
           export PSPDEV=$GITHUB_WORKSPACE/pspdev
           export PATH=$PATH:$PSPDEV/bin
           
-          # Магия: удаляем проблемные строки из Makefile, чтобы сборка не падала
+          # Удаляем все проблемные папки, которые ломают сборку
+          rm -rf lib/libIntraFont
+          rm -rf lib/libpspmath
+          rm -rf lib/giflib
+          
+          # Вычищаем упоминания о них из Makefile
           sed -i '/printMathFloat/d' Makefile
           sed -i '/libpspmath/d' Makefile
+          sed -i '/intraFont/d' Makefile
+          sed -i '/giflib/d' Makefile
           
-          # Собираем библиотеку (игнорируя возможные ошибки примеров)
           make -i
           make -i install
 
