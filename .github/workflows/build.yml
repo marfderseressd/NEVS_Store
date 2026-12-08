@@ -6,23 +6,27 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout code
+        uses: actions/checkout@v4
 
-      - name: Install PSPDEV
+      - name: Download PSPDEV
         run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential cmake pkgconf libreadline8 libusb-0.1 libgpgme11 libarchive-tools fakeroot wget
           wget https://github.com/pspdev/pspdev/releases/latest/download/pspdev-ubuntu-latest-x86_64.tar.gz
           tar -xvf pspdev-ubuntu-latest-x86_64.tar.gz
-          echo "$PWD/pspdev/bin" » $GITHUB_PATH
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake pkgconf libreadline8 libusb-0.1 libgpgme11 libarchive-tools fakeroot libncurses5
+
+      - name: Add PSPDEV to PATH
+        run: echo "$PWD/pspdev/bin" » $GITHUB_PATH
 
       - name: Install OSLib
-        run: |
-          psp-pacman -S --noconfirm oslib
+        run: psp-pacman -S --noconfirm oslib
 
       - name: Build
-        run: |
-          make
+        run: make
 
       - name: Upload EBOOT
         uses: actions/upload-artifact@v4
