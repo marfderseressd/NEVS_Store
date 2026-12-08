@@ -1,9 +1,9 @@
-\TARGET = NEVS_Store
+TARGET = NEVS_Store
 OBJS = main.o
 
 LIBS = -lm -lpspdebug -lpspdisplay -lpspge -lpspctrl -lpspgu -lpspkernel
 
-CFLAGS = -O2 -G0 -Wall -DPSP_EBOOT
+CFLAGS = -O2 -G0 -Wall
 CXXFLAGS = $(CFLAGS) -fno-exceptions -fno-rtti
 ASFLAGS = $(CFLAGS)
 
