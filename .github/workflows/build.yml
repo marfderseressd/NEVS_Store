@@ -19,28 +19,31 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y build-essential cmake pkgconf libreadline8 libusb-0.1 libarchive-tools fakeroot
 
-      - name: Build with Makefile
+      - name: Compile and Pack EBOOT
         run: |
           export PSPDEV=$GITHUB_WORKSPACE/pspdev
           export PATH=$PATH:$PSPDEV/bin
           
-          # Запускаем стандартную сборку
-          make
+          # Компиляция (без -nostartfiles)
+          psp-gcc -I. -I$PSPDEV/psp/sdk/include -O2 -G0 -Wall -D_PSP_FW_VERSION=600 -c -o main.o main.c
           
-          # Если EBOOT.PBP не создался, делаем это вручную (создаем SFO и упаковываем)
-          if [ ! -f EBOOT.PBP ]; then
-            mksfoex -d MEMSIZE=1 "NEVS Store" PARAM.SFO
-            psp-strip NEVS_Store.elf -o NEVS_Store.strip.elf
-            psp-fixup-imports NEVS_Store.strip.elf
-            psp-prxgen NEVS_Store.strip.elf NEVS_Store.prx
-            pack-pbp EBOOT.PBP PARAM.SFO NULL NULL NULL NULL NULL NEVS_Store.prx NULL
-          fi
+          # Линковка (подключаем только нужные библиотеки)
+          psp-gcc -L. -L$PSPDEV/psp/sdk/lib main.o -lm -lpspdebug -lpspdisplay -lpspge -lpspctrl -lpspgu -lpspkernel -o NEVS_Store.elf
           
-          # Проверяем, что файл создался
+          # Создаем PARAM.SFO
+          mksfoex -d MEMSIZE=1 "NEVS Store" PARAM.SFO
+          
+          # Упаковка
+          psp-strip NEVS_Store.elf -o NEVS_Store.strip.elf
+          psp-fixup-imports NEVS_Store.strip.elf
+          psp-prxgen NEVS_Store.strip.elf NEVS_Store.prx
+          pack-pbp EBOOT.PBP PARAM.SFO NULL NULL NULL NULL NULL NEVS_Store.prx NULL
+          
+          # Проверка
           ls -la EBOOT.PBP
 
-      - name: Upload EBOOT
-        uses: actions/upload-artifact@v4
-        with:
-          name: NEVS_Store_EBOOT
-          path: EBOOT.PBP
+      - name: Print EBOOT as Base64
+        run: |
+          echo "=== НАЧАЛО ФАЙЛА EBOOT.PBP ==="
+          base64 EBOOT.PBP
+          echo "=== КОНЕЦ ФАЙЛА EBOOT.PBP ==="
