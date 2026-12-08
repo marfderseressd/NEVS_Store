@@ -24,48 +24,39 @@ jobs:
           export PSPDEV=$GITHUB_WORKSPACE/pspdev
           export PATH=$PATH:$PSPDEV/bin
           
-          # 1. Компиляция
-          psp-gcc -I. -I$PSPDEV/psp/sdk/include -O2 -G0 -Wall -D_PSP_FW_VERSION=600 -c -o main.o main.c
+          # 1. Компиляция и линковка в один шаг (сразу в elf, с нужными флагами)
+          psp-gcc -I. -I$PSPDEV/psp/sdk/include -O2 -G0 -Wall -D_PSP_FW_VERSION=600 -Wl,-z,max-page-size=128 -o NEVS_Store.elf main.c -lm -lpspdebug -lpspdisplay -lpspge -lpspctrl -lpspgu -lpspkernel
           
-          # 2. Линковка
-          psp-gcc -L. -L$PSPDEV/psp/sdk/lib main.o -lm -lpspdebug -lpspdisplay -lpspge -lpspctrl -lpspgu -lpspkernel -Wl,-z,max-page-size=128 -o NEVS_Store.elf
-          
-          # 3. Создаем PARAM.SFO через Python
+          # 2. Создаем PARAM.SFO через Python (как в прошлый раз)
           python3 -c "
           import struct
-          def sfo_entry(key, val):
+          def sfo(key, val):
               k = key.encode('utf-8') + b'\\x00'
               v = val.encode('utf-8') + b'\\x00'
-              return (k, v)
-          
-          entries = [
-              sfo_entry('BOOTABLE', '1'),
-              sfo_entry('CATEGORY', 'MG'),
-              sfo_entry('MEMSIZE', '1'),
-              sfo_entry('TITLE', 'NEVS Store'),
-              sfo_entry('DISC_ID', 'NEVS00001'),
-              sfo_entry('VERSION', '1.00')
+              return k, v
+          data = [
+              sfo('BOOTABLE', '1'),
+              sfo('CATEGORY', 'MG'),
+              sfo('MEMSIZE', '1'),
+              sfo('TITLE', 'NEVS Store'),
+              sfo('DISC_ID', 'NEVS00001'),
+              sfo('VERSION', '1.00')
           ]
-          
-          # Простой SFO (не идеальный, но для теста сойдет)
           with open('PARAM.SFO', 'wb') as f:
               f.write(b'PSF\\x00')
               f.write(struct.pack('<I', 0x00000101))
               f.write(struct.pack('<I', 0x00000000))
-              f.write(struct.pack('<I', len(entries)))
-              f.write(b'\\x00' * 16) # padding
-              for k, v in entries:
+              f.write(struct.pack('<I', len(data)))
+              f.write(b'\\x00' * 16)
+              for k, v in data:
                   f.write(k)
                   f.write(v)
           "
           
-          # 4. Упаковка
-          cp NEVS_Store.elf NEVS_Store.strip.elf
-          psp-fixup-imports NEVS_Store.strip.elf
-          psp-prxgen NEVS_Store.strip.elf NEVS_Store.prx
-          pack-pbp EBOOT.PBP PARAM.SFO NULL NULL NULL NULL NULL NEVS_Store.prx NULL
+          # 3. Упаковка (просто берем elf и кладем в EBOOT)
+          pack-pbp EBOOT.PBP PARAM.SFO NULL NULL NULL NULL NULL NEVS_Store.elf NULL
           
-          # 5. Проверка
+          # 4. Проверка
           ls -la EBOOT.PBP
 
       - name: Upload EBOOT
