@@ -17,13 +17,21 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y build-essential cmake pkgconf libreadline8 libusb-0.1 libgpgme11 libarchive-tools fakeroot libncurses5
+          sudo apt-get install -y build-essential cmake pkgconf libreadline8 libusb-0.1 libgpgme11 libarchive-tools fakeroot
 
-      - name: Build with OSLib
+      - name: Download and Install OSLib Manually
+        run: |
+          # Скачиваем исходники OSLib (готовую сборку от sakya)
+          wget -q https://github.com/sakya/psp-oslib/releases/download/v2.1/oslib.zip
+          unzip -q oslib.zip
+          # Копируем заголовки и саму библиотеку в PSPDEV
+          cp -r oslib/include/oslib pspdev/psp/include/
+          cp oslib/lib/libosl.a pspdev/psp/lib/
+
+      - name: Build
         run: |
           export PSPDEV=$PWD/pspdev
           export PATH=$PATH:$PSPDEV/bin
-          psp-pacman -S --noconfirm oslib
           make
 
       - name: Upload EBOOT
