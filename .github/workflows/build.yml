@@ -19,15 +19,12 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y build-essential cmake pkgconf libreadline8 libusb-0.1 libgpgme11 libarchive-tools fakeroot libncurses5
 
-      - name: Add PSPDEV to PATH
-        run: echo "$PWD/pspdev/bin" » $GITHUB_PATH
-
-      - name: Install OSLib
+      - name: Build with OSLib
         run: |
+          export PSPDEV=$PWD/pspdev
+          export PATH=$PATH:$PSPDEV/bin
           psp-pacman -S --noconfirm oslib
-
-      - name: Build
-        run: make
+          make
 
       - name: Upload EBOOT
         uses: actions/upload-artifact@v4
