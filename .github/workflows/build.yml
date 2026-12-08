@@ -17,33 +17,9 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y build-essential cmake pkgconf libreadline8 libusb-0.1 libarchive-tools fakeroot libpng-dev zlib1g-dev
+          sudo apt-get install -y build-essential cmake pkgconf libreadline8 libusb-0.1 libarchive-tools fakeroot
 
-      - name: Build and Install OSLib (Clean Way)
-        run: |
-          wget -q https://github.com/dogo/oslibmodv2/archive/refs/heads/master.zip
-          unzip -q master.zip
-          DIR=$(find . -maxdepth 1 -type d -name "*oslib*" | head -n 1)
-          cd "$DIR"
-          
-          export PSPDEV=$GITHUB_WORKSPACE/pspdev
-          export PATH=$PATH:$PSPDEV/bin
-          
-          # Удаляем все проблемные папки, которые ломают сборку
-          rm -rf lib/libIntraFont
-          rm -rf lib/libpspmath
-          rm -rf lib/giflib
-          
-          # Вычищаем упоминания о них из Makefile
-          sed -i '/printMathFloat/d' Makefile
-          sed -i '/libpspmath/d' Makefile
-          sed -i '/intraFont/d' Makefile
-          sed -i '/giflib/d' Makefile
-          
-          make -i
-          make -i install
-
-      - name: Build NEVS Store
+      - name: Build
         run: |
           export PSPDEV=$GITHUB_WORKSPACE/pspdev
           export PATH=$PATH:$PSPDEV/bin
