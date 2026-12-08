@@ -1,3 +1,4 @@
+
 TARGET = NEVS_Store
 OBJS = main.o
 
