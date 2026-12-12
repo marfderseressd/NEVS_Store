@@ -11,7 +11,6 @@ jobs:
 
     - name: Download PSPDEV
       run: |
-        # Скачиваем ПОСЛЕДНЮЮ версию (latest), а не старую v20240131
         wget -q https://github.com/pspdev/pspdev/releases/latest/download/pspdev-ubuntu-latest-x86_64.tar.gz -O pspdev.tar.gz
         mkdir -p pspdev
         tar -xzf pspdev.tar.gz -C pspdev --strip-components=1
@@ -24,13 +23,13 @@ jobs:
         # Компиляция
         psp-gcc -I. -I$PSPDEV/psp/sdk/include -O2 -G0 -Wall -D_PSP_FW_VERSION=600 -c -o main.o main.c
         
-        # Линковка
-        psp-gcc -L. -L$PSPDEV/psp/sdk/lib main.o -lpspgu -lpspvram -lpspctrl -lpspdebug -lpspdisplay -lpspkernel -lm -o NEVS_Store.elf
+        # Линковка (ДОБАВЛЕНЫ pspgum и pspgue для графики)
+        psp-gcc -L. -L$PSPDEV/psp/sdk/lib main.o -lpspgu -lpspgum -lpspgue -lpspvram -lpspctrl -lpspdebug -lpspdisplay -lpspkernel -lm -o NEVS_Store.elf
         
         # Создание PARAM.SFO
         mksfo -d MEMSIZE=1 "NEVS Store" PARAM.SFO
         
-        # Упаковка (с иконкой, если ты её загрузил; если нет — замени ICON0.PNG на NULL)
+        # Упаковка (если иконки ICON0.PNG нет, замени ICON0.PNG на NULL)
         pack-pbp EBOOT.PBP PARAM.SFO ICON0.PNG NULL NULL NULL NULL NEVS_Store.elf NULL
 
     - name: Upload EBOOT
@@ -38,3 +37,4 @@ jobs:
       with:
         name: NEVS_Store_EBOOT
         path: EBOOT.PBP
+      
