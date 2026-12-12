@@ -1,114 +1,114 @@
-#include <pspkernel.h>
-#include <pspdebug.h>
-#include <pspctrl.h>
-#include <pspdisplay.h>
-#include <pspgu.h>
-#include <stdio.h>
-#include <string.h>
+name: Build PSP Homebrew
 
-PSP_MODULE_INFO("NEVS_Store", 0, 1, 0);
-PSP_MAIN_THREAD_ATTR(THREAD_ATTR_USER | THREAD_ATTR_VFPU);
+on: [push, workflow_dispatch]
 
-#define BUF_WIDTH 512
-#define SCR_WIDTH 480
-#define SCR_HEIGHT 272
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
 
-static unsigned int __attribute__((aligned(16))) list[262144];
-
-typedef struct { char name[64]; char type[16]; } AppInfo;
-AppInfo apps[50]; 
-int appCount = 0;
-
-void loadApps() {
-    FILE* fp = fopen("ms0:/PSP/GAME/NEVS_Store/apps.txt", "r");
-    if (fp == NULL) {
-        strcpy(apps[0].name, "GTA"); strcpy(apps[0].type, "ISO");
-        strcpy(apps[1].name, "Cuphead"); strcpy(apps[1].type, "HOMEBREW");
-        appCount = 2;
-        return;
-    }
-    appCount = 0;
-    while (fscanf(fp, "%63s %15s", apps[appCount].name, apps[appCount].type) == 2 && appCount < 50) {
-        appCount++;
-    }
-    fclose(fp);
-}
-
-void drawRect(int x, int y, int w, int h, unsigned int color) {
-    struct Vertex { unsigned short u, v; unsigned int color; short x, y, z; } *v = (struct Vertex*)sceGuGetMemory(2 * sizeof(struct Vertex));
-    v[0].color = color; v[0].x = x; v[0].y = y; v[0].z = 0;
-    v[1].color = color; v[1].x = x + w; v[1].y = y + h; v[1].z = 0;
-    sceGuDrawArray(GU_SPRITES, GU_COLOR_8888 | GU_VERTEX_16BIT | GU_TRANSFORM_2D, 2, 0, v);
-}
-
-int main() {
-    pspDebugScreenInit();
-    sceCtrlSetSamplingCycle(0);
-    sceCtrlSetSamplingMode(PSP_CTRL_MODE_ANALOG);
-
-    sceGuInit();
-    sceGuStart(GU_DIRECT, list);
-    sceGuDrawBuffer(GU_PSM_8888, (void*)0, BUF_WIDTH);
-    sceGuDispBuffer(SCR_WIDTH, SCR_HEIGHT, (void*)0x88000, BUF_WIDTH);
-    sceGuOffset(2048 - (SCR_WIDTH / 2), 2048 - (SCR_HEIGHT / 2));
-    sceGuViewport(2048, 2048, SCR_WIDTH, SCR_HEIGHT);
-    sceGuScissor(0, 0, SCR_WIDTH, SCR_HEIGHT);
-    sceGuEnable(GU_SCISSOR_TEST);
-    sceGuDisable(GU_DEPTH_TEST);
-    sceGuEnable(GU_BLEND);
-    sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
-    sceGuFinish();
-    sceGuSync(0, 0);
-    sceDisplayWaitVblankStart();
-    sceGuDisplay(1);
-
-    loadApps();
-    int selected = 0;
-    SceCtrlData pad;
-
-    while (1) {
-        sceCtrlReadBufferPositive(&pad, 1);
+    - name: Download PSPDEV
+      run: |
+        wget -q https://github.com/pspdev/pspdev/releases/latest/download/pspdev-ubuntu-latest-x86_64.tar.gz -O pspdev.tar.gz
+        mkdir -p pspdev
+        tar -xzf pspdev.tar.gz -C pspdev --strip-components=1
         
-        if (pad.Buttons & PSP_CTRL_UP) {
-            selected--; if (selected < 0) selected = appCount - 1;
-            sceKernelDelayThread(150000);
-        }
-        if (pad.Buttons & PSP_CTRL_DOWN) {
-            selected++; if (selected >= appCount) selected = 0;
-            sceKernelDelayThread(150000);
-        }
-        if (pad.Buttons & PSP_CTRL_HOME) break;
-
-        sceGuStart(GU_DIRECT, list);
-        sceGuClearColor(0xff101828); 
-        sceGuClear(GU_COLOR_BUFFER_BIT);
-
-        drawRect(0, 0, 480, 50, 0xff1e325a); // Шапка
+    - name: Compile and Pack EBOOT
+      run: |
+        export PSPDEV=$PWD/pspdev
+        export PATH=$PATH:$PSPDEV/bin
         
-        for (int i = 0; i < appCount; i++) {
-            int y = 65 + (i * 35);
-            if (i == selected) drawRect(15, y - 5, 450, 30, 0xff285096); // Синяя плашка
-            else drawRect(15, y - 5, 450, 30, 0xff141e32); // Темная плашка
+        # Компиляция
+        psp-gcc -I. -I$PSPDEV/psp/sdk/include -O2 -G0 -Wall -D_PSP_FW_VERSION=600 -c -o main.o main.c
+        
+        # Линковка
+        psp-gcc -L. -L$PSPDEV/psp/sdk/lib main.o -lpspgu -lpspgum -lpspvram -lpspctrl -lpspdebug -lpspdisplay -lpspge -lpspkernel -lm -o NEVS_Store.elf
+        
+        # Создание PARAM.SFO на лету (без всяких нулей)
+        mksfo -d MEMSIZE=1 "NEVS Store" PARAM.SFO
+        
+        # Упаковка
+        pack-pbp EBOOT.PBP PARAM.SFO NULL NULL NULL NULL NULL NEVS_Store.elf NULL
+
+    - name: Upload EBOOT
+      uses: actions/upload-artifact@v4
+      with:
+        name: NEVS_Store_EBOOT
+            d_folder = 1; sceKernelDelayThread(150000); }
+
+            if (selected_folder == 0) pspDebugScreenPrintf(" > [ PSP/GAME ] <\n");
+            else pspDebugScreenPrintf("   [ PSP/GAME ]\n");
+
+            if (selected_folder == 1) pspDebugScreenPrintf(" > [ PSP/ISO  ] <\n");
+            else pspDebugScreenPrintf("   [ PSP/ISO  ]\n");
+
+            printText(0, 7, "\n================================");
+            if (is_translit) printText(0, 8, " X: Skachat | O: Nazad");
+            else printText(0, 8, " X: Download | O: Back");
+
+            if (pad.Buttons & PSP_CTRL_CROSS) {
+                pspDebugScreenClear();
+                printText(5, 10, "Downloading..."); // Тут будет реальное скачивание
+                sceKernelDelayThread(2000000);
+                app_state = 0;
+            }
+            if (pad.Buttons & PSP_CTRL_CIRCLE) {
+                app_state = 0;
+                sceKernelDelayThread(300000);
+            }
         }
 
-        sceGuFinish();
-        sceGuSync(0, 0);
-        
-        pspDebugScreenSetXY(0, 2);
-        pspDebugScreenPrintf("    === NEVS Store ===\n\n");
-        for (int i = 0; i < appCount; i++) {
-            if (i == selected) pspDebugScreenPrintf("  > %s (%s)\n", apps[i].name, apps[i].type);
-            else pspDebugScreenPrintf("    %s (%s)\n", apps[i].name, apps[i].type);
+        // --- НАСТРОЙКИ ---
+        else if (app_state == 2) {
+            printText(0, 0, "================================");
+            if (is_translit) printText(0, 1, "         NASTROYKI");
+            else printText(0, 1, "          SETTINGS");
+            printText(0, 2, "================================\n\n");
+
+            // Выбор пункта настроек
+            if (pad.Buttons & PSP_CTRL_UP) { selected_setting = 0; sceKernelDelayThread(150000); }
+            if (pad.Buttons & PSP_CTRL_DOWN) { selected_setting = 1; sceKernelDelayThread(150000); }
+
+            // Язык
+            if (selected_setting == 0) {
+                if (is_translit) printText(0, 4, " > Yazyk: TRANSLIT <");
+                else printText(0, 4, " > Language: ENGLISH <");
+            } else {
+                if (is_translit) printText(0, 4, "   Yazyk: TRANSLIT");
+                else printText(0, 4, "   Language: ENGLISH");
+            }
+
+            // Тема
+            if (selected_setting == 1) {
+                if (is_dark_theme) printText(0, 5, " > Tema: DARK <");
+                else printText(0, 5, " > Tema: LIGHT <");
+            } else {
+                if (is_dark_theme) printText(0, 5, "   Tema: DARK");
+                else printText(0, 5, "   Tema: LIGHT");
+            }
+
+            printText(0, 8, "\n================================");
+            if (is_translit) printText(0, 9, " X: Izmenit | O: Nazad");
+            else printText(0, 9, " X: Change | O: Back");
+
+            // Изменение настроек
+            if (pad.Buttons & PSP_CTRL_CROSS) {
+                if (selected_setting == 0) is_translit = !is_translit; // Переключить язык
+                if (selected_setting == 1) is_dark_theme = !is_dark_theme; // Переключить тему
+                sceKernelDelayThread(300000);
+            }
+
+            // Выход
+            if (pad.Buttons & PSP_CTRL_CIRCLE) {
+                app_state = 0;
+                sceKernelDelayThread(300000);
+            }
         }
         
-        pspDebugScreenSetXY(0, 30);
-        pspDebugScreenPrintf("UP/DOWN: Vybor | HOME: Vyhod");
-
         sceDisplayWaitVblankStart();
-        sceGuSwapBuffers();
     }
-
-    sceGuTerm();
-    sceKernelExitGame();
     return 0;
 }
+        path: EBOOT.PBP
