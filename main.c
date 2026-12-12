@@ -114,7 +114,7 @@ int main() {
             else pspDebugScreenPrintf("   [ PSP/ISO  ]\n");
 
             pspDebugScreenSetXY(0, 7);");
-            if (is_translit) pspDebugScreenPrintf(" X: Skachat | O: Nazad\n");
+            pspDebugScreenSetXY(0, 7);
             else pspDebugScreenPrintf(" X: Download | O: Back\n");
 
             if (pad.Buttons & PSP_CTRL_CROSS) {
