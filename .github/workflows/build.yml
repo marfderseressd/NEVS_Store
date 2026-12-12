@@ -12,13 +12,23 @@ jobs:
     - name: Checkout code
       uses: actions/checkout@v4
 
-    - name: Get PARAM.SFO from SDK
+    - name: Create dummy ICON0.PNG and PARAM.SFO
       run: |
-        # Ищем и копируем PARAM.SFO из разных возможных мест в контейнере
-        cp /usr/local/pspdev/psp/sdk/samples/gu/simple/PARAM.SFO ./PARAM.SFO 2>/dev/null || \
-        cp /usr/local/pspdev/psp/sdk/samples/debug/hello/PARAM.SFO ./PARAM.SFO 2>/dev/null || \
-        cp $PSPDEV/psp/sdk/samples/gu/simple/PARAM.SFO ./PARAM.SFO 2>/dev/null || \
-        echo "PARAM.SFO не найден, создаем пустышку" && touch PARAM.SFO
+        # Генерируем пустую черную иконку 144x80 через Python (он есть в контейнере)
+        python3 -c "
+        import struct, zlib
+        def png_chunk(name, data):
+            return struct.pack('>I', len(data)) + name + data + struct.pack('>I', zlib.crc32(name + data) & 0xffffffff)
+        width, height = 144, 80
+        raw_data = b''
+        for y in range(height):
+            raw_data += b'\x00' + b'\x00\x00\x00' * width
+        ihdr = struct.pack('>IIBBBBB', width, height, 8, 2, 0, 0, 0)
+        png = b'\x89PNG\r\n\x1a\n' + png_chunk(b'IHDR', ihdr) + png_chunk(b'IDAT', zlib.compress(raw_data)) + png_chunk(b'IEND', b'')
+        open('ICON0.PNG', 'wb').write(png)
+        "
+        # Создаем пустой PARAM.SFO
+        printf '\0PSF' > PARAM.SFO
 
     - name: Compile and Pack EBOOT
       run: |
@@ -28,8 +38,8 @@ jobs:
         # Линкуем
         psp-gcc -L. -L$PSPDEV/psp/sdk/lib main.o -lpspgu -lpspgum -lpspvram -lpspctrl -lpspdebug -lpspdisplay -lpspge -lpspkernel -lm -o NEVS_Store.elf
         
-        # Пакуем (используем скопированный PARAM.SFO)
-        pack-pbp EBOOT.PBP PARAM.SFO NULL NULL NULL NULL NULL NEVS_Store.elf NULL
+        # Пакуем с нашей сгенерированной иконкой
+        pack-pbp EBOOT.PBP PARAM.SFO ICON0.PNG NULL NULL NULL NULL NEVS_Store.elf NULL
 
     - name: Upload EBOOT
       uses: actions/upload-artifact@v4
