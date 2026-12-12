@@ -12,22 +12,19 @@ jobs:
     - name: Checkout code
       uses: actions/checkout@v4
 
-    - name: Create dummy ICON0.PNG and PARAM.SFO
+    - name: Create Memory Stick ICON0.PNG and PARAM.SFO
       run: |
-        # Генерируем пустую черную иконку 144x80 через Python (он есть в контейнере)
-        python3 -c "
-        import struct, zlib
-        def png_chunk(name, data):
-            return struct.pack('>I', len(data)) + name + data + struct.pack('>I', zlib.crc32(name + data) & 0xffffffff)
-        width, height = 144, 80
-        raw_data = b''
-        for y in range(height):
-            raw_data += b'\x00' + b'\x00\x00\x00' * width
-        ihdr = struct.pack('>IIBBBBB', width, height, 8, 2, 0, 0, 0)
-        png = b'\x89PNG\r\n\x1a\n' + png_chunk(b'IHDR', ihdr) + png_chunk(b'IDAT', zlib.compress(raw_data)) + png_chunk(b'IEND', b'')
-        open('ICON0.PNG', 'wb').write(png)
-        "
-        # Создаем пустой PARAM.SFO
+        # Рисуем карту памяти Memory Stick через ImageMagick
+        # 1. Создаем белый фон
+        convert -size 144x80 xc:white ICON0.PNG
+        # 2. Рисуем черную полосу сверху (как на карте)
+        convert ICON0.PNG -fill black -draw "rectangle 0,0 144,15" ICON0.PNG
+        # 3. Рисуем контакты
+        convert ICON0.PNG -fill gold -draw "rectangle 10,25 20,65" -draw "rectangle 30,25 40,65" -draw "rectangle 50,25 60,65" -draw "rectangle 70,25 80,65" -draw "rectangle 90,25 100,65" -draw "rectangle 110,25 120,65" ICON0.PNG
+        # 4. Добавляем текст "MS" (Memory Stick)
+        convert ICON0.PNG -fill black -pointsize 24 -draw "text 50,50 'MS'" ICON0.PNG
+        
+        # Создаем минимальный PARAM.SFO
         printf '\0PSF' > PARAM.SFO
 
     - name: Compile and Pack EBOOT
@@ -38,7 +35,7 @@ jobs:
         # Линкуем
         psp-gcc -L. -L$PSPDEV/psp/sdk/lib main.o -lpspgu -lpspgum -lpspvram -lpspctrl -lpspdebug -lpspdisplay -lpspge -lpspkernel -lm -o NEVS_Store.elf
         
-        # Пакуем с нашей сгенерированной иконкой
+        # Пакуем с картой памяти
         pack-pbp EBOOT.PBP PARAM.SFO ICON0.PNG NULL NULL NULL NULL NEVS_Store.elf NULL
 
     - name: Upload EBOOT
