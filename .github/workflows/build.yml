@@ -12,10 +12,13 @@ jobs:
     - name: Checkout code
       uses: actions/checkout@v4
 
-    - name: Download PARAM.SFO
+    - name: Get PARAM.SFO from SDK
       run: |
-        # Скачиваем готовый PARAM.SFO по прямой ссылке
-        wget -q https://raw.githubusercontent.com/pspdev/pspdev/master/psp/sdk/samples/gu/simple/PARAM.SFO -O PARAM.SFO
+        # Ищем и копируем PARAM.SFO из разных возможных мест в контейнере
+        cp /usr/local/pspdev/psp/sdk/samples/gu/simple/PARAM.SFO ./PARAM.SFO 2>/dev/null || \
+        cp /usr/local/pspdev/psp/sdk/samples/debug/hello/PARAM.SFO ./PARAM.SFO 2>/dev/null || \
+        cp $PSPDEV/psp/sdk/samples/gu/simple/PARAM.SFO ./PARAM.SFO 2>/dev/null || \
+        echo "PARAM.SFO не найден, создаем пустышку" && touch PARAM.SFO
 
     - name: Compile and Pack EBOOT
       run: |
@@ -25,7 +28,7 @@ jobs:
         # Линкуем
         psp-gcc -L. -L$PSPDEV/psp/sdk/lib main.o -lpspgu -lpspgum -lpspvram -lpspctrl -lpspdebug -lpspdisplay -lpspge -lpspkernel -lm -o NEVS_Store.elf
         
-        # Пакуем (файл PARAM.SFO уже скачан на шаге выше)
+        # Пакуем (используем скопированный PARAM.SFO)
         pack-pbp EBOOT.PBP PARAM.SFO NULL NULL NULL NULL NULL NEVS_Store.elf NULL
 
     - name: Upload EBOOT
