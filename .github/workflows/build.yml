@@ -12,20 +12,16 @@ jobs:
     - name: Checkout code
       uses: actions/checkout@v4
 
-    - name: Download PARAM.SFO
+    - name: Get PARAM.SFO from SDK
       run: |
-        # Скачиваем готовый PARAM.SFO, чтобы не мучить mksfo
-        wget -q https://github.com/pspdev/pspdev/raw/master/psp/sdk/samples/gu/simple/PARAM.SFO -O PARAM.SFO
+        cp $PSPDEV/psp/sdk/samples/gu/simple/PARAM.SFO ./PARAM.SFO
 
     - name: Compile and Pack EBOOT
       run: |
-        # Компилируем
         psp-gcc -I. -I$PSPDEV/psp/sdk/include -O2 -G0 -Wall -D_PSP_FW_VERSION=600 -c -o main.o main.c
         
-        # Линкуем
         psp-gcc -L. -L$PSPDEV/psp/sdk/lib main.o -lpspgu -lpspgum -lpspvram -lpspctrl -lpspdebug -lpspdisplay -lpspge -lpspkernel -lm -o NEVS_Store.elf
         
-        # Пакуем (mksfo больше не вызываем!)
         pack-pbp EBOOT.PBP PARAM.SFO NULL NULL NULL NULL NULL NEVS_Store.elf NULL
 
     - name: Upload EBOOT
