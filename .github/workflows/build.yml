@@ -9,10 +9,13 @@ jobs:
     - name: Checkout code
       uses: actions/checkout@v4
 
-    - name: Download and setup PSPDEV
+    - name: Install PSPDEV (via apt)
       run: |
-        wget -q https://github.com/pspdev/pspdev/releases/download/v20240131/pspdev-ubuntu-latest.tar.gz
-        tar -xzf pspdev-ubuntu-latest.tar.gz
+        sudo apt-get update
+        sudo apt-get install -y build-essential cmake pkg-config libreadline-dev libssl-dev wget
+        wget -q https://raw.githubusercontent.com/pspdev/pspdev/master/install.sh
+        chmod +x install.sh
+        ./install.sh
         echo "$PWD/pspdev/bin" >> $GITHUB_PATH
 
     - name: Compile and Pack EBOOT
@@ -20,16 +23,16 @@ jobs:
         export PSPDEV=$PWD/pspdev
         export PATH=$PATH:$PSPDEV/bin
         
-        # Компиляция исходного файла main.c
+        # Компиляция
         psp-gcc -I. -I$PSPDEV/psp/sdk/include -O2 -G0 -Wall -D_PSP_FW_VERSION=600 -c -o main.o main.c
         
-        # Линковка (подключаем все библиотеки, включая pspgu и pspvram)
+        # Линковка
         psp-gcc -L. -L$PSPDEV/psp/sdk/lib main.o -lpspgu -lpspvram -lpspctrl -lpspdebug -lpspdisplay -lpspkernel -lm -o NEVS_Store.elf
         
-        # Создание PARAM.SFO (заменили psp-mksfo на mksfo)
+        # Создание PARAM.SFO
         mksfo -d MEMSIZE=1 "NEVS Store" PARAM.SFO
         
-        # Упаковка в EBOOT.PBP
+        # Упаковка
         pack-pbp EBOOT.PBP PARAM.SFO NULL NULL NULL NULL NULL NEVS_Store.elf NULL
 
     - name: Upload EBOOT
