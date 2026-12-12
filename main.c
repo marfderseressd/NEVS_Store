@@ -1,42 +1,111 @@
-name: Build PSP Homebrew
+#include <pspkernel.h>
+#include <pspdebug.h>
+#include <pspctrl.h>
+#include <pspdisplay.h>
+#include <string.h>
+#include <stdio.h>
 
-on: [push, workflow_dispatch]
+PSP_MODULE_INFO("NEVS_Store", 0, 1, 0);
+PSP_MAIN_THREAD_ATTR(THREAD_ATTR_USER);
 
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-    - name: Checkout code
-      uses: actions/checkout@v4
+const char* games[] = {
+    "Grand Theft Auto",
+    "Cuphead",
+    "Minecraft",
+    "Five Nights at Freddy's",
+    "God of War"
+};
+int total_games = 5;
+int selected_game = 0;
+int scroll_offset = 0;
+int app_state = 0; 
+int selected_folder = 0; 
 
-    - name: Download PSPDEV
-      run: |
-        wget -q https://github.com/pspdev/pspdev/releases/latest/download/pspdev-ubuntu-latest-x86_64.tar.gz -O pspdev.tar.gz
-        mkdir -p pspdev
-        tar -xzf pspdev.tar.gz -C pspdev --strip-components=1
-        
-    - name: Compile and Pack EBOOT
-      run: |
-        export PSPDEV=$PWD/pspdev
-        export PATH=$PATH:$PSPDEV/bin
-        
-        # Компиляция
-        psp-gcc -I. -I$PSPDEV/psp/sdk/include -O2 -G0 -Wall -D_PSP_FW_VERSION=600 -c -o main.o main.c
-        
-        # Линковка
-        psp-gcc -L. -L$PSPDEV/psp/sdk/lib main.o -lpspgu -lpspgum -lpspvram -lpspctrl -lpspdebug -lpspdisplay -lpspge -lpspkernel -lm -o NEVS_Store.elf
-        
-        # Создание PARAM.SFO на лету (без всяких нулей)
-        mksfo -d MEMSIZE=1 "NEVS Store" PARAM.SFO
-        
-        # Упаковка
-        pack-pbp EBOOT.PBP PARAM.SFO NULL NULL NULL NULL NULL NEVS_Store.elf NULL
+int is_dark_theme = 1; 
+int is_translit = 0;   
+int selected_setting = 0; 
 
-    - name: Upload EBOOT
-      uses: actions/upload-artifact@v4
-      with:
-        name: NEVS_Store_EBOOT
-            d_folder = 1; sceKernelDelayThread(150000); }
+int main() {
+    pspDebugScreenInit();
+    
+    SceCtrlData pad;
+    sceCtrlSetSamplingCycle(0);
+    sceCtrlSetSamplingMode(PSP_CTRL_MODE_ANALOG);
+
+    while (1) {
+        sceCtrlReadBufferPositive(&pad, 1);
+
+        if (is_dark_theme) {
+            pspDebugScreenSetBackColor(0x00000000);
+            pspDebugScreenSetTextColor(0xFFFFFFFF);
+        } else {
+            pspDebugScreenSetBackColor(0xFFFFFFFF);
+            pspDebugScreenSetTextColor(0x00000000);
+        }
+        
+        pspDebugScreenClear();
+
+        if (pad.Buttons & PSP_CTRL_RTRIGGER) {
+            app_state = 2;
+            sceKernelDelayThread(300000);
+        }
+
+        if (app_state == 0) {
+            pspDebugScreenSetXY(0, 0);
+            pspDebugScreenPrintf("================================\n");
+            pspDebugScreenPrintf("         NEVS STORE\n");
+            pspDebugScreenPrintf("================================\n\n");
+
+            if (pad.Buttons & PSP_CTRL_UP) {
+                if (selected_game > 0) {
+                    selected_game--;
+                    if (selected_game < scroll_offset) scroll_offset--;
+                }
+                sceKernelDelayThread(150000);
+            }
+            if (pad.Buttons & PSP_CTRL_DOWN) {
+                if (selected_game < total_games - 1) {
+                    selected_game++;
+                    if (selected_game >= scroll_offset + 5) scroll_offset++;
+                }
+                sceKernelDelayThread(150000);
+            }
+
+            for (int i = 0; i < 5; i++) {
+                int game_index = scroll_offset + i;
+                if (game_index >= total_games) break;
+                if (game_index == selected_game) {
+                    pspDebugScreenPrintf(" > %s <\n", games[game_index]);
+                } else {
+                    pspDebugScreenPrintf("   %s\n", games[game_index]);
+                }
+            }
+
+            pspDebugScreenSetXY(0, 9);
+            pspDebugScreenPrintf("================================\n");
+            if (is_translit) {
+                pspDebugScreenPrintf(" Vverh/Vniz: Spisok | X: Vybor\n");
+                pspDebugScreenPrintf(" R: Nastroyki\n");
+            } else {
+                pspDebugScreenPrintf(" Up/Down: List | X: Select\n");
+                pspDebugScreenPrintf(" R: Settings\n");
+            }
+
+            if (pad.Buttons & PSP_CTRL_CROSS) {
+                app_state = 1;
+                sceKernelDelayThread(300000);
+            }
+        }
+
+        else if (app_state == 1) {
+            pspDebugScreenSetXY(0, 0);
+            pspDebugScreenPrintf("================================\n");
+            if (is_translit) pspDebugScreenPrintf("  Kuda skachat: %s\n", games[selected_game]);
+            else pspDebugScreenPrintf("  Download to: %s\n", games[selected_game]);
+            pspDebugScreenPrintf("================================\n\n");
+
+            if (pad.Buttons & PSP_CTRL_UP) { selected_folder = 0; sceKernelDelayThread(150000); }
+            if (pad.Buttons & PSP_CTRL_DOWN) { selected_folder = 1; sceKernelDelayThread(150000); }
 
             if (selected_folder == 0) pspDebugScreenPrintf(" > [ PSP/GAME ] <\n");
             else pspDebugScreenPrintf("   [ PSP/GAME ]\n");
@@ -44,13 +113,14 @@ jobs:
             if (selected_folder == 1) pspDebugScreenPrintf(" > [ PSP/ISO  ] <\n");
             else pspDebugScreenPrintf("   [ PSP/ISO  ]\n");
 
-            printText(0, 7, "\n================================");
-            if (is_translit) printText(0, 8, " X: Skachat | O: Nazad");
-            else printText(0, 8, " X: Download | O: Back");
+            pspDebugScreenSetXY(0, 7);");
+            if (is_translit) pspDebugScreenPrintf(" X: Skachat | O: Nazad\n");
+            else pspDebugScreenPrintf(" X: Download | O: Back\n");
 
             if (pad.Buttons & PSP_CTRL_CROSS) {
                 pspDebugScreenClear();
-                printText(5, 10, "Downloading..."); // Тут будет реальное скачивание
+                pspDebugScreenSetXY(5, 10);
+                pspDebugScreenPrintf("Downloading...");
                 sceKernelDelayThread(2000000);
                 app_state = 0;
             }
@@ -60,47 +130,43 @@ jobs:
             }
         }
 
-        // --- НАСТРОЙКИ ---
         else if (app_state == 2) {
-            printText(0, 0, "================================");
-            if (is_translit) printText(0, 1, "         NASTROYKI");
-            else printText(0, 1, "          SETTINGS");
-            printText(0, 2, "================================\n\n");
+            pspDebugScreenSetXY(0, 0);
+            pspDebugScreenPrintf("================================\n");
+            if (is_translit) pspDebugScreenPrintf("         NASTROYKI\n");
+            else pspDebugScreenPrintf("          SETTINGS\n");
+            pspDebugScreenPrintf("================================\n\n");
 
-            // Выбор пункта настроек
             if (pad.Buttons & PSP_CTRL_UP) { selected_setting = 0; sceKernelDelayThread(150000); }
             if (pad.Buttons & PSP_CTRL_DOWN) { selected_setting = 1; sceKernelDelayThread(150000); }
 
-            // Язык
             if (selected_setting == 0) {
-                if (is_translit) printText(0, 4, " > Yazyk: TRANSLIT <");
-                else printText(0, 4, " > Language: ENGLISH <");
+                if (is_translit) pspDebugScreenPrintf(" > Yazyk: TRANSLIT <\n");
+                else pspDebugScreenPrintf(" > Language: ENGLISH <\n");
             } else {
-                if (is_translit) printText(0, 4, "   Yazyk: TRANSLIT");
-                else printText(0, 4, "   Language: ENGLISH");
+                if (is_translit) pspDebugScreenPrintf("   Yazyk: TRANSLIT\n");
+                else pspDebugScreenPrintf("   Language: ENGLISH\n");
             }
 
-            // Тема
             if (selected_setting == 1) {
-                if (is_dark_theme) printText(0, 5, " > Tema: DARK <");
-                else printText(0, 5, " > Tema: LIGHT <");
+                if (is_dark_theme) pspDebugScreenPrintf(" > Tema: DARK <\n");
+                else pspDebugScreenPrintf(" > Tema: LIGHT <\n");
             } else {
-                if (is_dark_theme) printText(0, 5, "   Tema: DARK");
-                else printText(0, 5, "   Tema: LIGHT");
+                if (is_dark_theme) pspDebugScreenPrintf("   Tema: DARK\n");
+                else pspDebugScreenPrintf("   Tema: LIGHT\n");
             }
 
-            printText(0, 8, "\n================================");
-            if (is_translit) printText(0, 9, " X: Izmenit | O: Nazad");
-            else printText(0, 9, " X: Change | O: Back");
+            pspDebugScreenSetXY(0, 8);
+            pspDebugScreenPrintf("================================\n");
+            if (is_translit) pspDebugScreenPrintf(" X: Izmenit | O: Nazad\n");
+            else pspDebugScreenPrintf(" X: Change | O: Back\n");
 
-            // Изменение настроек
             if (pad.Buttons & PSP_CTRL_CROSS) {
-                if (selected_setting == 0) is_translit = !is_translit; // Переключить язык
-                if (selected_setting == 1) is_dark_theme = !is_dark_theme; // Переключить тему
+                if (selected_setting == 0) is_translit = !is_translit;
+                if (selected_setting == 1) is_dark_theme = !is_dark_theme;
                 sceKernelDelayThread(300000);
             }
 
-            // Выход
             if (pad.Buttons & PSP_CTRL_CIRCLE) {
                 app_state = 0;
                 sceKernelDelayThread(300000);
@@ -111,4 +177,4 @@ jobs:
     }
     return 0;
 }
-        path: EBOOT.PBP
+            pspDebugScreenPrintf("================================\n
