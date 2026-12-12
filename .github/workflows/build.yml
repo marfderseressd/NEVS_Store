@@ -20,16 +20,16 @@ jobs:
         export PSPDEV=$PWD/pspdev
         export PATH=$PATH:$PSPDEV/bin
         
-        # Компиляция
+        # 1. Компиляция
         psp-gcc -I. -I$PSPDEV/psp/sdk/include -O2 -G0 -Wall -D_PSP_FW_VERSION=600 -c -o main.o main.c
         
-        # Линковка (pspgue убрана, оставлены только pspgu и pspgum)
-        psp-gcc -L. -L$PSPDEV/psp/sdk/lib main.o -lpspgu -lpspgum -lpspvram -lpspctrl -lpspdebug -lpspdisplay -lpspkernel -lm -o NEVS_Store.elf
+        # 2. Линковка (main.o СТОИТ ПЕРВЫМ, библиотеки строго после него)
+        psp-gcc -L. -L$PSPDEV/psp/sdk/lib main.o -lpspgu -lpspgum -lpspvram -lpspctrl -lpspdebug -lpspdisplay -lpspge -lpspkernel -lm -o NEVS_Store.elf
         
-        # Создание PARAM.SFO
+        # 3. Создание PARAM.SFO
         mksfo -d MEMSIZE=1 "NEVS Store" PARAM.SFO
         
-        # Упаковка (если иконки ICON0.PNG нет, замени её на NULL)
+        # 4. Упаковка (если ICON0.PNG нет, замени на NULL)
         pack-pbp EBOOT.PBP PARAM.SFO ICON0.PNG NULL NULL NULL NULL NEVS_Store.elf NULL
 
     - name: Upload EBOOT
