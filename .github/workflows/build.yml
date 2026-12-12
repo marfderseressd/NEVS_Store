@@ -11,10 +11,10 @@ jobs:
 
     - name: Download PSPDEV
       run: |
-        # Скачиваем официальный готовый инструментарий (Linux x86_64)
-        wget -q https://github.com/pspdev/pspdev/releases/download/v20240131/pspdev-ubuntu-latest-x86_64.tar.gz
-        # Распаковываем
-        tar -xzf pspdev-ubuntu-latest-x86_64.tar.gz
+        # Скачиваем ПОСЛЕДНЮЮ версию (latest), а не старую v20240131
+        wget -q https://github.com/pspdev/pspdev/releases/latest/download/pspdev-ubuntu-latest-x86_64.tar.gz -O pspdev.tar.gz
+        mkdir -p pspdev
+        tar -xzf pspdev.tar.gz -C pspdev --strip-components=1
         
     - name: Compile and Pack EBOOT
       run: |
@@ -30,8 +30,8 @@ jobs:
         # Создание PARAM.SFO
         mksfo -d MEMSIZE=1 "NEVS Store" PARAM.SFO
         
-        # Упаковка
-        pack-pbp EBOOT.PBP PARAM.SFO NULL NULL NULL NULL NULL NEVS_Store.elf NULL
+        # Упаковка (с иконкой, если ты её загрузил; если нет — замени ICON0.PNG на NULL)
+        pack-pbp EBOOT.PBP PARAM.SFO ICON0.PNG NULL NULL NULL NULL NEVS_Store.elf NULL
 
     - name: Upload EBOOT
       uses: actions/upload-artifact@v4
