@@ -9,15 +9,13 @@ jobs:
     - name: Checkout code
       uses: actions/checkout@v4
 
-    - name: Install PSPDEV (via apt)
+    - name: Download PSPDEV
       run: |
-        sudo apt-get update
-        sudo apt-get install -y build-essential cmake pkg-config libreadline-dev libssl-dev wget
-        wget -q https://raw.githubusercontent.com/pspdev/pspdev/master/install.sh
-        chmod +x install.sh
-        ./install.sh
-        echo "$PWD/pspdev/bin" >> $GITHUB_PATH
-
+        # Скачиваем официальный готовый инструментарий (Linux x86_64)
+        wget -q https://github.com/pspdev/pspdev/releases/download/v20240131/pspdev-ubuntu-latest-x86_64.tar.gz
+        # Распаковываем
+        tar -xzf pspdev-ubuntu-latest-x86_64.tar.gz
+        
     - name: Compile and Pack EBOOT
       run: |
         export PSPDEV=$PWD/pspdev
