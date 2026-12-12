@@ -52,9 +52,7 @@ int main() {
 
         if (app_state == 0) {
             pspDebugScreenSetXY(0, 0);
-            pspDebugScreenPrintf("================================\n");
-            pspDebugScreenPrintf("         NEVS STORE\n");
-            pspDebugScreenPrintf("================================\n\n");
+            pspDebugScreenPrintf("---- NEVS STORE ----\n\n");
 
             if (pad.Buttons & PSP_CTRL_UP) {
                 if (selected_game > 0) {
@@ -81,14 +79,13 @@ int main() {
                 }
             }
 
-            pspDebugScreenSetXY(0, 9);
-            pspDebugScreenPrintf("================================\n");
+            pspDebugScreenSetXY(0, 10);
             if (is_translit) {
-                pspDebugScreenPrintf(" Vverh/Vniz: Spisok | X: Vybor\n");
-                pspDebugScreenPrintf(" R: Nastroyki\n");
+                pspDebugScreenPrintf("Vverh/Vniz: Spisok | X: Vybor\n");
+                pspDebugScreenPrintf("R: Nastroyki\n");
             } else {
-                pspDebugScreenPrintf(" Up/Down: List | X: Select\n");
-                pspDebugScreenPrintf(" R: Settings\n");
+                pspDebugScreenPrintf("Up/Down: List | X: Select\n");
+                pspDebugScreenPrintf("R: Settings\n");
             }
 
             if (pad.Buttons & PSP_CTRL_CROSS) {
@@ -99,10 +96,8 @@ int main() {
 
         else if (app_state == 1) {
             pspDebugScreenSetXY(0, 0);
-            pspDebugScreenPrintf("================================\n");
-            if (is_translit) pspDebugScreenPrintf("  Kuda skachat: %s\n", games[selected_game]);
-            else pspDebugScreenPrintf("  Download to: %s\n", games[selected_game]);
-            pspDebugScreenPrintf("================================\n\n");
+            if (is_translit) pspDebugScreenPrintf("Kuda skachat: %s\n\n", games[selected_game]);
+            else pspDebugScreenPrintf("Download to: %s\n\n", games[selected_game]);
 
             if (pad.Buttons & PSP_CTRL_UP) { selected_folder = 0; sceKernelDelayThread(150000); }
             if (pad.Buttons & PSP_CTRL_DOWN) { selected_folder = 1; sceKernelDelayThread(150000); }
@@ -113,9 +108,9 @@ int main() {
             if (selected_folder == 1) pspDebugScreenPrintf(" > [ PSP/ISO  ] <\n");
             else pspDebugScreenPrintf("   [ PSP/ISO  ]\n");
 
-            pspDebugScreenSetXY(0, 7);");
-            pspDebugScreenSetXY(0, 7);
-            else pspDebugScreenPrintf(" X: Download | O: Back\n");
+            pspDebugScreenSetXY(0, 8);
+            if (is_translit) pspDebugScreenPrintf("X: Skachat | O: Nazad\n");
+            else pspDebugScreenPrintf("X: Download | O: Back\n");
 
             if (pad.Buttons & PSP_CTRL_CROSS) {
                 pspDebugScreenClear();
@@ -123,8 +118,7 @@ int main() {
                 pspDebugScreenPrintf("Downloading...");
                 sceKernelDelayThread(2000000);
                 app_state = 0;
-            }
-            if (pad.Buttons & PSP_CTRL_CIRCLE) {
+            }if (pad.Buttons & PSP_CTRL_CIRCLE) {
                 app_state = 0;
                 sceKernelDelayThread(300000);
             }
@@ -132,10 +126,8 @@ int main() {
 
         else if (app_state == 2) {
             pspDebugScreenSetXY(0, 0);
-            pspDebugScreenPrintf("================================\n");
-            if (is_translit) pspDebugScreenPrintf("         NASTROYKI\n");
-            else pspDebugScreenPrintf("          SETTINGS\n");
-            pspDebugScreenPrintf("================================\n\n");
+            if (is_translit) pspDebugScreenPrintf("---- NASTROYKI ----\n\n");
+            else pspDebugScreenPrintf("---- SETTINGS ----\n\n");
 
             if (pad.Buttons & PSP_CTRL_UP) { selected_setting = 0; sceKernelDelayThread(150000); }
             if (pad.Buttons & PSP_CTRL_DOWN) { selected_setting = 1; sceKernelDelayThread(150000); }
@@ -157,9 +149,8 @@ int main() {
             }
 
             pspDebugScreenSetXY(0, 8);
-            pspDebugScreenPrintf("================================\n");
-            if (is_translit) pspDebugScreenPrintf(" X: Izmenit | O: Nazad\n");
-            else pspDebugScreenPrintf(" X: Change | O: Back\n");
+            if (is_translit) pspDebugScreenPrintf("X: Izmenit | O: Nazad\n");
+            else pspDebugScreenPrintf("X: Change | O: Back\n");
 
             if (pad.Buttons & PSP_CTRL_CROSS) {
                 if (selected_setting == 0) is_translit = !is_translit;
@@ -177,4 +168,3 @@ int main() {
     }
     return 0;
 }
-            pspDebugScreenPrintf("================================\n
