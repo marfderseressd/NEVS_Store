@@ -1,29 +1,39 @@
 name: Build PSP Homebrew
+
 on: [push, workflow_dispatch]
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: Download PSPDEV
-        run: |
-          wget -q https://github.com/pspdev/pspdev/releases/latest/download/pspdev-ubuntu-latest-x86_64.tar.gz
-          tar -xvf pspdev-ubuntu-latest-x86_64.tar.gz
-          echo "$GITHUB_WORKSPACE/pspdev/bin" » $GITHUB_PATH
-      - name: Install dependencies
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y build-essential cmake pkgconf libreadline8 libusb-0.1 libarchive-tools fakeroot
-      - name: Compile and Pack
-        run: |
-          export PSPDEV=$GITHUB_WORKSPACE/pspdev
-          export PATH=$PATH:$PSPDEV/bin
-          psp-gcc -I. -I$PSPDEV/psp/sdk/include -O2 -G0 -Wall -D_PSP_FW_VERSION=600 -c -o main.o main.c
-          psp-gcc -L. -L$PSPDEV/psp/sdk/lib main.o -lm -lpspdebug -lpspdisplay -lpspge -lpspctrl -lpspgu -lpspkernel -o NEVS_Store.elf
-          psp-mksfo -d MEMSIZE=1 "NEVS Store" PARAM.SFO
-          pack-pbp EBOOT.PBP PARAM.SFO NULL NULL NULL NULL NULL NEVS_Store.elf NULL
-      - name: Upload EBOOT
-        uses: actions/upload-artifact@v4
-        with:
-          name: NEVS_Store_EBOOT
-          path: EBOOT.PBP
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Download and setup PSPDEV
+      run: |
+        wget -q https://github.com/pspdev/pspdev/releases/download/v20240131/pspdev-ubuntu-latest.tar.gz
+        tar -xzf pspdev-ubuntu-latest.tar.gz
+        echo "$PWD/pspdev/bin" >> $GITHUB_PATH
+
+    - name: Compile and Pack EBOOT
+      run: |
+        export PSPDEV=$PWD/pspdev
+        export PATH=$PATH:$PSPDEV/bin
+        
+        # Компиляция исходного файла main.c
+        psp-gcc -I. -I$PSPDEV/psp/sdk/include -O2 -G0 -Wall -D_PSP_FW_VERSION=600 -c -o main.o main.c
+        
+        # Линковка (подключаем все библиотеки, включая pspgu и pspvram)
+        psp-gcc -L. -L$PSPDEV/psp/sdk/lib main.o -lpspgu -lpspvram -lpspctrl -lpspdebug -lpspdisplay -lpspkernel -lm -o NEVS_Store.elf
+        
+        # Создание PARAM.SFO (заменили psp-mksfo на mksfo)
+        mksfo -d MEMSIZE=1 "NEVS Store" PARAM.SFO
+        
+        # Упаковка в EBOOT.PBP
+        pack-pbp EBOOT.PBP PARAM.SFO NULL NULL NULL NULL NULL NEVS_Store.elf NULL
+
+    - name: Upload EBOOT
+      uses: actions/upload-artifact@v4
+      with:
+        name: NEVS_Store_EBOOT
+        path: EBOOT.PBP
